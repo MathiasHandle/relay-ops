@@ -144,11 +144,7 @@ type SaveEventParams = {
 
 async function saveEvent(params: SaveEventParams) {
   const { event, organizationId, destinationIds, logger } = params
-  const logContext = {
-    organizationId,
-    eventExternalId: event.externalId,
-  }
-  logger.debug(logContext, "persisting event and deliveries")
+  logger.debug("Persisting event and deliveries")
 
   const result = await prisma.$transaction(async (tx) => {
     // check daily events quota
@@ -191,7 +187,7 @@ async function saveEvent(params: SaveEventParams) {
   })
 
   logger.debug(
-    { ...logContext, eventId: result.createdEvent.id },
+    { eventId: result.createdEvent.id },
     "event and deliveries successfully persisted",
   )
 

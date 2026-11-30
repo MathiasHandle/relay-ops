@@ -48,7 +48,11 @@ export async function startDeliveryConsumer(
 
         switch (result.kind) {
           case "delivered":
+            channel.ack(message)
+            return
+
           case "already-delivered":
+            logger.info({ outcome: result.kind }, "Delivery already completed")
             channel.ack(message)
             return
 
@@ -70,6 +74,13 @@ export async function startDeliveryConsumer(
               content: message.content,
               routingKey: retryQueue.routingKey,
             })
+            logger.info(
+              {
+                failedAttemptsCount: result.failedAttemptsCount,
+                routingKey: retryQueue.routingKey,
+              },
+              "Delivery retry scheduled",
+            )
             channel.ack(message)
             return
           }

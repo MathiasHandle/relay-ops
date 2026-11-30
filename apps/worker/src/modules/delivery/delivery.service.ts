@@ -46,6 +46,7 @@ export async function processDelivery(
   const deliveryLogger = logger.child({
     organizationId: delivery.organizationId,
     eventId: delivery.eventId,
+    externalId: delivery.event.externalId,
   })
 
   // disabled or deleted destination
@@ -87,7 +88,7 @@ export async function processDelivery(
   attemptLogger.info(
     {
       responseCode: result.responseCode,
-      duration: performance.now() - startedAt,
+      durationMs: performance.now() - startedAt,
     },
     "Delivery result saved",
   )
@@ -242,7 +243,8 @@ async function handleFailedAttempt(
   logger.warn(
     {
       responseCode: result.responseCode,
-      duration: performance.now() - startedAt,
+      durationMs: performance.now() - startedAt,
+      outcome: outcome.kind,
     },
     "Delivery attempt failed",
   )

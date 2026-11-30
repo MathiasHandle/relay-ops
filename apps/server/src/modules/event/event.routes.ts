@@ -64,12 +64,29 @@ export const eventRoutes: FastifyPluginAsyncZod = async (fastify) => {
     },
     handler: async (request, reply) => {
       const { organizationId } = request.principal
+      const logContext = {
+        organizationId,
+        externalId: request.body.event.externalId,
+      }
+      request.log = request.log.child(logContext)
+      reply.log = reply.log.child(logContext)
 
       const result = await createEvent({
         organizationId,
         requested: request.body,
         logger: request.log,
       })
+
+      for (const delivery of result.deliveries) {
+        request.log.info(
+          {
+            eventId: result.event.id,
+            deliveryId: delivery.id,
+            outcome: result.kind,
+          },
+          "Event delivery recorded",
+        )
+      }
 
       return reply
         .status(result.kind === "created" ? 201 : 200)
