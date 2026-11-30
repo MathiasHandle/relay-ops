@@ -3,6 +3,16 @@ type LoggerOptions = {
   redactPaths?: string[]
 }
 
+export function isHealthRequest(request: {
+  method: string
+  routeOptions: { url: string | undefined }
+}) {
+  return (
+    (request.method === "GET" || request.method === "HEAD") &&
+    request.routeOptions.url === "/health"
+  )
+}
+
 export function createLoggerOptions(options: LoggerOptions) {
   const { level, redactPaths = [] } = options
 

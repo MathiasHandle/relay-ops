@@ -1,10 +1,10 @@
-import Fastify from "fastify"
+import Fastify, { LogController } from "fastify"
 import { prisma } from "@relay-ops/app-db"
 import {
   assertDeliveryTopology,
   connectQueue,
 } from "@relay-ops/backend-shared/queue"
-import { createLoggerOptions } from "@relay-ops/logging"
+import { createLoggerOptions, isHealthRequest } from "@relay-ops/logging"
 import { env } from "@/config/env"
 import { startDeliveryConsumer } from "./modules/delivery/delivery.consumer"
 import { createRetryPublisher } from "./modules/delivery/delivery-retry.publisher"
@@ -18,6 +18,18 @@ export const buildApp = async (options: BuildAppOptions) => {
 
   const app = Fastify({
     logger: logger ? createLoggerOptions({ level: env.LOG_LEVEL }) : false,
+    logController: new LogController({
+      disableRequestLogging: isHealthRequest,
+    }),
+  })
+
+  app.addHook("onResponse", async (request, reply) => {
+    if (isHealthRequest(request) && reply.statusCode >= 400) {
+      request.log.warn(
+        { res: reply, responseTime: reply.elapsedTime },
+        "Health request failed",
+      )
+    }
   })
 
   const { connection, channel } = await connectQueue({
