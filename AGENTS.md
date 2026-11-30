@@ -21,6 +21,7 @@ App schema: see `packages/app-db`.
 | `packages/app-db`         | Prisma schema, migrations and client for app DB `relay_ops_app`.                       | `packages/app-db/AGENTS.md`         |
 | `packages/contracts`      | Shared contracts (OAuth scopes, API enums, later DTOs). No runtime deps, browser-safe. |                                     |
 | `packages/backend-shared` | Code shared by Node apps (server, worker): queue topology and job schema. Node only.   | `packages/backend-shared/AGENTS.md` |
+| `packages/logging`        | Shared Pino configuration for Node apps, including extensible redaction.              |                                     |
 | `packages/configs/*`      | Shared ESLint, Prettier and tsconfig (`@relay-ops/*-config`, `@relay-ops/tsconfig`).   |                                     |
 | `infra/`                  | Local Kubernetes manifests and setup using cdk8s.                                      | `infra/AGENTS.md`                   |
 
@@ -52,6 +53,8 @@ HTTP API), `apps/mcp`.
 - Prisma 7 (`prisma-client` generator, `@prisma/adapter-pg`), Fastify 5, Zod 4, jose.
 - Local dev is hybrid: `docker compose up -d` runs the databases and RabbitMQ (management
   UI at http://localhost:15672, vhost `relay-ops`), apps run on the host via `pnpm dev`.
+- Local app development uses `pino-pretty`; `LOG_LEVEL` controls the log level. Kubernetes
+  apps emit structured JSON; see `infra/README.md` for the local log viewer.
 - Local Kubernetes uses k3d and cdk8s; see `infra/README.md` for setup and Secrets.
 - Run tasks via Turbo from the root. Prisma client generation is the turbo task
   `db:generate`; `build`, `check:ts` and `check:format` depend on it, the package

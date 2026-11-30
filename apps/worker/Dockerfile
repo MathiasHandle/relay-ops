@@ -18,6 +18,7 @@ RUN pnpm build
 RUN pnpm --filter worker --prod deploy --ignore-scripts /out
 RUN cp -a /packages/app-db/dist /out/node_modules/@relay-ops/app-db/dist
 RUN cp -a /packages/backend-shared/dist /out/node_modules/@relay-ops/backend-shared/dist
+RUN cp -a /packages/logging/dist /out/node_modules/@relay-ops/logging/dist
 
 FROM node:24-bookworm-slim AS runner
 

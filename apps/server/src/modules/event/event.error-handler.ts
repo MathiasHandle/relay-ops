@@ -22,9 +22,8 @@ export const eventErrorHandler = (
     throw error
   }
 
-  request.log.info({ err: error }, error.message)
-
   const statusCode = STATUS_BY_CODE[error.code]
+  request.log.warn({ err: error, statusCode }, error.message)
 
   return reply.code(statusCode).send({
     statusCode,

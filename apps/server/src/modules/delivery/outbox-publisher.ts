@@ -21,20 +21,32 @@ type PublishDeliveryJobsParams = {
 export async function publishDeliveryBatch(params: PublishDeliveryJobsParams) {
   const { deliveryPublisher, logger, db } = params
 
-  return db.$transaction(
+  const batch = await db.$transaction(
     async (tx) => {
       const rows = await findPendingBatch(tx)
-      if (rows.length === 0) return "empty"
+      if (rows.length === 0)
+        return { processed: false, publishedDeliveryIds: [] }
 
       const results = await deliveryPublisher.publish(
         rows.map((row) => ({ deliveryId: row.deliveryId })),
       )
       await savePublishResults({ tx, rows, results, logger })
 
-      return "processed"
+      return {
+        processed: true,
+        publishedDeliveryIds: results
+          .filter((result) => result.kind === "published")
+          .map((result) => result.deliveryId),
+      }
     },
     { timeout: TRANSACTION_TIMEOUT_MS },
   )
+
+  for (const deliveryId of batch.publishedDeliveryIds) {
+    logger.info({ deliveryId }, "Delivery job published and outbox updated")
+  }
+
+  return batch.processed ? "processed" : "empty"
 }
 
 async function findPendingBatch(tx: Prisma.TransactionClient) {

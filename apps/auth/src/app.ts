@@ -1,11 +1,12 @@
 import cors from "@fastify/cors"
 import formbody from "@fastify/formbody"
 import rateLimit from "@fastify/rate-limit"
-import Fastify from "fastify"
+import Fastify, { LogController } from "fastify"
 import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod"
+import { createLoggerOptions, isHealthRequest } from "@relay-ops/logging"
 import { env } from "@/config/env"
 import { healthModule } from "@/modules/health"
 import { keysModule, loadSigningKey } from "@/modules/keys"
@@ -19,7 +20,26 @@ type BuildAppOptions = {
 }
 
 export const buildApp = async ({ logger }: BuildAppOptions) => {
-  const app = Fastify({ logger })
+  const app = Fastify({
+    logger: logger
+      ? createLoggerOptions({
+          level: env.LOG_LEVEL,
+          redactPaths: ["req.body.client_secret", "body.client_secret"],
+        })
+      : false,
+    logController: new LogController({
+      disableRequestLogging: isHealthRequest,
+    }),
+  })
+
+  app.addHook("onResponse", async (request, reply) => {
+    if (isHealthRequest(request) && reply.statusCode >= 400) {
+      request.log.warn(
+        { res: reply, responseTime: reply.elapsedTime },
+        "Health request failed",
+      )
+    }
+  })
 
   // Validate and serialize route schemas with Zod.
   app.setValidatorCompiler(validatorCompiler)
