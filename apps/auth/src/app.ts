@@ -6,6 +6,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from "fastify-type-provider-zod"
+import { createLoggerOptions } from "@relay-ops/logging"
 import { env } from "@/config/env"
 import { healthModule } from "@/modules/health"
 import { keysModule, loadSigningKey } from "@/modules/keys"
@@ -19,7 +20,14 @@ type BuildAppOptions = {
 }
 
 export const buildApp = async ({ logger }: BuildAppOptions) => {
-  const app = Fastify({ logger })
+  const app = Fastify({
+    logger: logger
+      ? createLoggerOptions({
+          level: env.LOG_LEVEL,
+          redactPaths: ["req.body.client_secret", "body.client_secret"],
+        })
+      : false,
+  })
 
   // Validate and serialize route schemas with Zod.
   app.setValidatorCompiler(validatorCompiler)

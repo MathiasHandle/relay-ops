@@ -4,6 +4,7 @@ import {
   assertDeliveryTopology,
   connectQueue,
 } from "@relay-ops/backend-shared/queue"
+import { createLoggerOptions } from "@relay-ops/logging"
 import { env } from "@/config/env"
 import { startDeliveryConsumer } from "./modules/delivery/delivery.consumer"
 import { createRetryPublisher } from "./modules/delivery/delivery-retry.publisher"
@@ -15,7 +16,9 @@ type BuildAppOptions = {
 export const buildApp = async (options: BuildAppOptions) => {
   const { logger } = options
 
-  const app = Fastify({ logger })
+  const app = Fastify({
+    logger: logger ? createLoggerOptions({ level: env.LOG_LEVEL }) : false,
+  })
 
   const { connection, channel } = await connectQueue({
     url: env.RABBITMQ_URL,

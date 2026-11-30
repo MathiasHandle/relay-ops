@@ -17,6 +17,7 @@ RUN pnpm build
 # Deploy Auth with only its production dependencies and required workspace packages
 RUN pnpm --filter auth --prod deploy /out
 RUN cp -a /packages/contracts/dist /out/node_modules/@relay-ops/contracts/dist
+RUN cp -a /packages/logging/dist /out/node_modules/@relay-ops/logging/dist
 
 
 FROM node:24-bookworm-slim AS runner
