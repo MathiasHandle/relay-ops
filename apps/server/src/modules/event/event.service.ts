@@ -4,6 +4,7 @@ import {
   DailyEventQuotaExceededError,
   DisabledDestinationError,
   EventConflictError,
+  EventNotFoundError,
   MissingDestinationError,
   UnknownDestinationError,
 } from "./event.errors"
@@ -242,5 +243,26 @@ export async function createEvent(
     kind: "created",
     event: createdEvent,
     deliveries: createdDeliveries,
+  }
+}
+
+type FindEventByExternalIdParams = {
+  externalId: string
+  organizationId: string
+}
+
+export async function findEventByExternalId(
+  params: FindEventByExternalIdParams,
+) {
+  const { organizationId, externalId } = params
+
+  const event = await findExistingEvent({ organizationId, externalId })
+  if (!event) {
+    throw new EventNotFoundError(externalId)
+  }
+
+  return {
+    event,
+    deliveries: event.delivery,
   }
 }

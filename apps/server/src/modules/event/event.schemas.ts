@@ -5,14 +5,18 @@ export const destinationSchema = z.object({
   humanReadableId: z.string().min(1),
 })
 
-const eventSchema = z.object({
-  externalId: z.string().min(1),
+export const eventPayloadSchema = z.record(z.string(), z.json())
+
+const externalIdSchema = z.string().min(1).max(256)
+
+const createEventSchema = z.object({
+  externalId: externalIdSchema,
   name: z.string().min(1),
-  payload: z.record(z.string(), z.json()),
+  payload: eventPayloadSchema,
 })
 
 export const createEventBodySchema = z.object({
-  event: eventSchema,
+  event: createEventSchema,
   destinations: z
     .array(destinationSchema)
     .min(1)
@@ -25,12 +29,13 @@ export const createEventBodySchema = z.object({
     ),
 })
 
-export const createEventResponseSchema = z.object({
+export const eventDetailResponseSchema = z.object({
   event: z.object({
     id: z.string(),
-    externalId: z.string(),
+    externalId: externalIdSchema,
     name: z.string(),
     createdAt: z.iso.datetime(),
+    payload: eventPayloadSchema,
   }),
 
   deliveries: z.array(
@@ -43,4 +48,8 @@ export const createEventResponseSchema = z.object({
       }),
     }),
   ),
+})
+
+export const getEventByExternalIdParamsSchema = z.object({
+  externalId: externalIdSchema,
 })

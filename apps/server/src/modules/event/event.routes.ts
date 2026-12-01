@@ -4,26 +4,28 @@ import { requireScopes } from "@/shared/auth/require-scopes"
 import { domainErrorResponseSchema } from "@/shared/errors/error-response"
 import {
   createEventBodySchema,
-  createEventResponseSchema,
+  eventDetailResponseSchema,
+  eventPayloadSchema,
+  getEventByExternalIdParamsSchema,
 } from "./event.schemas"
-import { createEvent } from "./event.service"
+import { createEvent, findEventByExternalId } from "./event.service"
 
 import type { Delivery, Destination, Event } from "@relay-ops/app-db"
 import type { FastifyPluginAsyncZod } from "fastify-type-provider-zod"
 import type z from "zod"
 
-type CreateEventResponse = z.infer<typeof createEventResponseSchema>
+type EventDetailResponse = z.infer<typeof eventDetailResponseSchema>
 
-type MapCreateEventResponseParams = {
-  event: Pick<Event, "id" | "externalId" | "name" | "createdAt">
+type MapEventDetailResponseParams = {
+  event: Pick<Event, "id" | "externalId" | "name" | "createdAt" | "payload">
   deliveries: (Pick<Delivery, "id" | "status" | "createdAt"> & {
     destination: Pick<Destination, "humanReadableId">
   })[]
 }
 
-function mapCreateEventResponse(
-  params: MapCreateEventResponseParams,
-): CreateEventResponse {
+function mapEventDetailResponse(
+  params: MapEventDetailResponseParams,
+): EventDetailResponse {
   const { event, deliveries } = params
 
   return {
@@ -32,6 +34,7 @@ function mapCreateEventResponse(
       externalId: event.externalId,
       name: event.name,
       createdAt: event.createdAt.toISOString(),
+      payload: eventPayloadSchema.parse(event.payload),
     },
     deliveries: deliveries.map((delivery) => ({
       id: delivery.id,
@@ -54,8 +57,8 @@ export const eventRoutes: FastifyPluginAsyncZod = async (fastify) => {
       tags: ["events"],
       body: createEventBodySchema,
       response: {
-        200: createEventResponseSchema,
-        201: createEventResponseSchema,
+        200: eventDetailResponseSchema,
+        201: eventDetailResponseSchema,
         401: authErrorResponseSchema,
         403: authErrorResponseSchema,
         409: domainErrorResponseSchema,
@@ -90,7 +93,46 @@ export const eventRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
       return reply
         .status(result.kind === "created" ? 201 : 200)
-        .send(mapCreateEventResponse(result))
+        .send(mapEventDetailResponse(result))
+    },
+  })
+
+  fastify.route({
+    method: "GET",
+    url: "/events/:externalId",
+    onRequest: requireScopes([CLIENT_SCOPES.EVENTS_READ]),
+    schema: {
+      tags: ["events"],
+      params: getEventByExternalIdParamsSchema,
+      response: {
+        200: eventDetailResponseSchema,
+        401: authErrorResponseSchema,
+        403: authErrorResponseSchema,
+        404: domainErrorResponseSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const { organizationId } = request.principal
+      const { externalId } = request.params
+
+      const logContext = {
+        organizationId,
+        externalId,
+      }
+      request.log = request.log.child(logContext)
+      reply.log = reply.log.child(logContext)
+
+      const res = await findEventByExternalId({
+        organizationId,
+        externalId,
+      })
+
+      return reply.status(200).send(
+        mapEventDetailResponse({
+          event: res.event,
+          deliveries: res.deliveries,
+        }),
+      )
     },
   })
 }

@@ -26,6 +26,9 @@ export const buildApp = async (options: BuildAppOptions) => {
   const { logger } = options
 
   const app = Fastify({
+    routerOptions: {
+      maxParamLength: 256,
+    },
     logger: logger ? createLoggerOptions({ level: env.LOG_LEVEL }) : false,
     logController: new LogController({
       disableRequestLogging: isHealthRequest,

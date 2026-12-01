@@ -3,6 +3,7 @@ export const EVENT_ERROR_CODE = {
   DESTINATION_DISABLED: "DESTINATION_DISABLED",
   DESTINATION_MISSING: "DESTINATION_MISSING",
   EVENT_CONFLICT: "EVENT_CONFLICT",
+  EVENT_NOT_FOUND: "EVENT_NOT_FOUND",
   DAILY_EVENT_QUOTA_EXCEEDED: "DAILY_EVENT_QUOTA_EXCEEDED",
 } as const
 
@@ -51,6 +52,17 @@ export class EventConflictError extends EventError {
     super(
       `Event with externalId ${externalId} already exists with different content`,
     )
+
+    this.externalId = externalId
+  }
+}
+
+export class EventNotFoundError extends EventError {
+  readonly code = EVENT_ERROR_CODE.EVENT_NOT_FOUND
+  readonly externalId: string
+
+  constructor(externalId: string) {
+    super(`Event with externalId ${externalId} was not found`)
 
     this.externalId = externalId
   }
