@@ -8,7 +8,7 @@ import { domainErrorResponseSchema } from "@/shared/errors/error-response"
 import { createTestDestination, createTestTenant } from "@/test/factories"
 import { bearer, signTestToken } from "@/test/tokens"
 import { EVENT_ERROR_CODE } from "./event.errors"
-import { createEventResponseSchema } from "./event.schemas"
+import { eventDetailResponseSchema } from "./event.schemas"
 
 import type { ClientScope } from "@relay-ops/contracts"
 
@@ -89,6 +89,103 @@ async function countRows(organizationId: string) {
 
   return { events, deliveries }
 }
+
+describe("GET /v1/events/:externalId", () => {
+  it("returns 200 with the event payload and its deliveries", async () => {
+    const { organizationId, token } = await setupWriter({
+      scopes: [CLIENT_SCOPES.EVENTS_READ],
+    })
+    const first = await createTestDestination({ organizationId })
+    const second = await createTestDestination({ organizationId })
+    const payload = { orderId: 42, items: [{ sku: "A-1", qty: 2 }] }
+    const event = await prisma.event.create({
+      data: {
+        organizationId,
+        externalId: randomUUID(),
+        name: "order.created",
+        payload,
+      },
+    })
+    const deliveries = await prisma.delivery.createManyAndReturn({
+      data: [first, second].map((destination) => ({
+        organizationId,
+        eventId: event.id,
+        destinationId: destination.id,
+        status:
+          destination.id === first.id
+            ? DELIVERY_STATUS.DELIVERED
+            : DELIVERY_STATUS.PENDING,
+      })),
+      include: {
+        destination: { select: { humanReadableId: true } },
+      },
+    })
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/events/${encodeURIComponent(event.externalId)}`,
+      headers: { authorization: bearer(token) },
+    })
+
+    expect(res.statusCode).toBe(200)
+    const detail = eventDetailResponseSchema.parse(res.json())
+    expect(detail.event).toEqual({
+      id: event.id,
+      externalId: event.externalId,
+      name: event.name,
+      payload,
+      createdAt: event.createdAt.toISOString(),
+    })
+    expect(detail.deliveries).toHaveLength(2)
+    expect(detail.deliveries).toEqual(
+      expect.arrayContaining(
+        deliveries.map((delivery) => ({
+          id: delivery.id,
+          status: delivery.status,
+          createdAt: delivery.createdAt.toISOString(),
+          destination: {
+            humanReadableId: delivery.destination.humanReadableId,
+          },
+        })),
+      ),
+    )
+  })
+
+  it("returns 404 EVENT_NOT_FOUND for a nonexistent event", async () => {
+    const { token } = await setupWriter({
+      scopes: [CLIENT_SCOPES.EVENTS_READ],
+    })
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/events/${randomUUID()}`,
+      headers: { authorization: bearer(token) },
+    })
+
+    expect(res.statusCode).toBe(404)
+    expect(domainErrorResponseSchema.parse(res.json()).code).toBe(
+      EVENT_ERROR_CODE.EVENT_NOT_FOUND,
+    )
+  })
+
+  it("returns 403 for a token without events:read", async () => {
+    const { token } = await setupWriter()
+
+    const res = await app.inject({
+      method: "GET",
+      url: `/v1/events/${randomUUID()}`,
+      headers: { authorization: bearer(token) },
+    })
+
+    expect(res.statusCode).toBe(403)
+    expect(res.headers["www-authenticate"]).toBe(
+      `Bearer error="insufficient_scope", scope="${CLIENT_SCOPES.EVENTS_READ}"`,
+    )
+    expect(authErrorResponseSchema.parse(res.json()).error).toBe(
+      "insufficient_scope",
+    )
+  })
+})
 
 describe("POST /v1/events", () => {
   describe("daily event quota", () => {
@@ -260,7 +357,7 @@ describe("POST /v1/events", () => {
 
       // raw json on purpose, so an extra field fails the test
       const json: unknown = res.json()
-      const created = createEventResponseSchema.parse(json)
+      const created = eventDetailResponseSchema.parse(json)
 
       expect(created.deliveries).toHaveLength(2)
       expect(json).toEqual({
@@ -268,6 +365,7 @@ describe("POST /v1/events", () => {
           id: expect.any(String),
           externalId: body.event.externalId,
           name: body.event.name,
+          payload: body.event.payload,
           createdAt: expect.any(String),
         },
         // arrayContaining ignores order of items
@@ -326,7 +424,7 @@ describe("POST /v1/events", () => {
       expect(first.statusCode).toBe(201)
       expect(retry.statusCode).toBe(200)
 
-      const firstBody = createEventResponseSchema.parse(first.json())
+      const firstBody = eventDetailResponseSchema.parse(first.json())
       // raw json on purpose, so an extra field fails the test
       const retryBody: unknown = retry.json()
 
@@ -338,7 +436,7 @@ describe("POST /v1/events", () => {
 
       // arrayContaining doesn't check array length
       expect(
-        createEventResponseSchema.parse(retryBody).deliveries,
+        eventDetailResponseSchema.parse(retryBody).deliveries,
       ).toHaveLength(firstBody.deliveries.length)
 
       expect(await countRows(organizationId)).toEqual({
@@ -381,8 +479,8 @@ describe("POST /v1/events", () => {
 
       expect(first.statusCode).toBe(201)
       expect(retry.statusCode).toBe(200)
-      expect(createEventResponseSchema.parse(retry.json()).event.id).toBe(
-        createEventResponseSchema.parse(first.json()).event.id,
+      expect(eventDetailResponseSchema.parse(retry.json()).event.id).toBe(
+        eventDetailResponseSchema.parse(first.json()).event.id,
       )
     })
 
@@ -666,8 +764,8 @@ describe("POST /v1/events", () => {
       expect(acmeRes.statusCode).toBe(201)
       expect(globexRes.statusCode).toBe(201)
       expect(
-        createEventResponseSchema.parse(globexRes.json()).event.id,
-      ).not.toBe(createEventResponseSchema.parse(acmeRes.json()).event.id)
+        eventDetailResponseSchema.parse(globexRes.json()).event.id,
+      ).not.toBe(eventDetailResponseSchema.parse(acmeRes.json()).event.id)
     })
   })
 
